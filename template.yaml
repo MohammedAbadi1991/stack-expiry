@@ -45,6 +45,69 @@ Resources:
       Protocol: email
       Endpoint: !Ref NotifyEmail
 
+  # A call that fails for good lands here instead of being discarded: the scheduled
+  # DeleteStack, the scheduled warning, and a stack event that could not start the
+  # state machine. Scheduler does not retry an error such as a refused delete, so
+  # without this queue one failed attempt was the end of it. Each message carries the
+  # target input and, for schedules, the error code and message as message attributes.
+  DeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600 # 14 days, the maximum
+
+  DeadLetterQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref DeadLetterQueue
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # EventBridge rules write to a dead-letter queue as the service, so the queue
+          # must allow it. Scheduler writes with SchedulerRole instead (see that role).
+          - Sid: AllowFailedStackEvents
+            Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt DeadLetterQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt StackEventsRule.Arn
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: sqs:*
+            Resource: !GetAtt DeadLetterQueue.Arn
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  # One message in the dead-letter queue means a stack was not deleted, not warned
+  # about, or not planned. The alarm sends that to the same topic as every other notice.
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: !Sub >-
+        stack-expiry could not deliver a scheduled delete, a warning or a stack event.
+        A stack may still exist past its expiry. The failed call is in the SQS queue
+        ${DeadLetterQueue.QueueName}. Run ./examples/dead-letters.sh to see which stack
+        it was and why.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt DeadLetterQueue.QueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref Topic
+
   ScheduleGroup:
     Type: AWS::Scheduler::ScheduleGroup
     Properties:
@@ -109,6 +172,12 @@ Resources:
                   "Effect": "Allow",
                   "Action": "sns:Publish",
                   "Resource": "${Topic}"
+                },
+                {
+                  "Sid": "KeepFailedCalls",
+                  "Effect": "Allow",
+                  "Action": "sqs:SendMessage",
+                  "Resource": "${DeadLetterQueue.Arn}"
                 }
               ]
             }
@@ -159,6 +228,7 @@ Resources:
         TopicArn: !Ref Topic
         SchedulerRoleArn: !GetAtt SchedulerRole.Arn
         DeletionRoleArn: !GetAtt DeletionRole.Arn
+        DeadLetterArn: !GetAtt DeadLetterQueue.Arn
       Definition:
         Comment: Turn a ttl tag on a CloudFormation stack into a one-time delete schedule.
         QueryLanguage: JSONata
@@ -262,6 +332,9 @@ Resources:
                 RetryPolicy:
                   MaximumRetryAttempts: 3
                   MaximumEventAgeInSeconds: 3600
+                # A delete that is refused is kept, not dropped.
+                DeadLetterConfig:
+                  Arn: ${DeadLetterArn}
             Next: NeedsWarning
           NeedsWarning:
             Type: Choice
@@ -290,6 +363,8 @@ Resources:
                     'Subject': $substring('Expiring soon: ' & $stackName, 0, 100),
                     'Message': 'Stack ' & $stackName & ' will be deleted at ' & $plan.expiry & ' UTC, in ${WarnMinutes} minutes. To keep it, change or remove its ${TagKey} tag, or turn on termination protection.'
                   }) %}
+                DeadLetterConfig:
+                  Arn: ${DeadLetterArn}
             Next: NotifyScheduled
           NotifyScheduled:
             Type: Task
@@ -369,11 +444,23 @@ Resources:
         - Id: stack-expiry
           Arn: !Ref StateMachine
           RoleArn: !GetAtt EventsRole.Arn
+          # A stack event that cannot start the state machine is kept, not dropped.
+          RetryPolicy:
+            MaximumRetryAttempts: 5
+            MaximumEventAgeInSeconds: 3600
+          DeadLetterConfig:
+            Arn: !GetAtt DeadLetterQueue.Arn
 
 Outputs:
   TopicArn:
     Description: Subscribe to this topic for expiry notices and warnings.
     Value: !Ref Topic
+  DeadLetterQueueUrl:
+    Description: Calls that failed after their retries. Empty when everything works.
+    Value: !Ref DeadLetterQueue
+  DeadLetterAlarm:
+    Description: Alarm that notifies the topic when the dead-letter queue holds a message.
+    Value: !Ref DeadLetterAlarm
   StateMachineArn:
     Value: !Ref StateMachine
   ScheduleGroup:

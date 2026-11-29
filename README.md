@@ -46,7 +46,7 @@ The value is a number from 1 to 9999 followed by `m`, `h` or `d`.
 - **Keep for good:** turn on termination protection, or remove the tag.
 - **Try it:** `aws cloudformation deploy --stack-name demo --template-file examples/demo-stack.yaml --capabilities CAPABILITY_IAM --tags ttl=5m`
 
-You get a message on the SNS topic when an expiry is set, a warning before deletion, a notice when a tag value is not valid, and a notice when a delete fails (for example, a bucket that is not empty).
+You get a message on the SNS topic when an expiry is set, a warning before deletion, a notice when a tag value is not valid, and a notice when a delete fails (for example, a bucket that is not empty). If the delete call itself is refused, an alarm tells the same topic. See [When a stack is not deleted](#when-a-stack-is-not-deleted).
 
 No email handy? `./examples/inbox.sh setup` subscribes a queue to the topic, and `./examples/inbox.sh` prints the notices received so far.
 
@@ -61,6 +61,10 @@ flowchart LR
   SFN --> SNS[SNS topic]
   SCH -->|at expiry: deleteStack| CFN
   SCH -->|before expiry: publish| SNS
+  SCH -.->|a call that fails| DLQ[SQS dead-letter queue]
+  EB -.->|an event that cannot start it| DLQ
+  DLQ --> ALARM[CloudWatch alarm]
+  ALARM --> SNS
 ```
 
 1. CloudFormation sends a status change event to the default EventBridge bus whenever a stack operation finishes. A rule matches `CREATE_COMPLETE`, `UPDATE_COMPLETE`, `DELETE_COMPLETE` and `DELETE_FAILED`.
@@ -77,6 +81,32 @@ aws stepfunctions test-state --cli-input-json file://examples/test-state.json --
 
 Nested stacks inherit their parent's tags. The state machine ignores them and schedules only the root stack.
 
+## When a stack is not deleted
+
+There are two ways a delete can fail, and each one produces a notice.
+
+- **CloudFormation accepts the delete and a resource blocks it**, for example a bucket that is not empty. The stack goes to `DELETE_FAILED` and the state machine publishes a "Delete failed" notice.
+- **The delete call itself is refused**, for example because termination protection is on or an IAM change removed a permission. EventBridge Scheduler does not retry an error like that. The failed call is kept in an SQS dead-letter queue with the error, and a CloudWatch alarm on that queue notifies the topic. The same queue catches a warning that could not be published and a stack event that could not start the state machine.
+
+To see which stack it was and why:
+
+```bash
+./examples/dead-letters.sh
+```
+
+```
+1 message(s) in the dead-letter queue
+2026-11-29T10:45:12Z DeleteStack refused after 0 retries
+  stack: arn:aws:cloudformation:us-east-1:111122223333:stack/expiry-refused-after/50cc20c0-ebe1-11f1-9e20-0afff2184917
+  error: ValidationError: Stack [arn:aws:cloudformation:us-east-1:111122223333:stack/expiry-refused-after/50cc20c0-ebe1-11f1-9e20-0afff2184917] cannot be deleted while TerminationProtection is enabled
+```
+
+Fix the cause, delete or redeploy the stack, then run `./examples/dead-letters.sh purge`. The alarm returns to OK when the queue is empty.
+
+In a test on November 29, 2026, the notice arrived 2 minutes 40 seconds after the expiry time. Before this queue existed, the same failure left the stack running with no notice at all. `./examples/refused-delete-test.sh` repeats that test.
+
+This came out of a review with the [Well-Architected Review skill](https://github.com/aws/agent-toolkit-for-aws/tree/main/skills/core-skills/aws-well-architected-review) of the Agent Toolkit for AWS (finding REL-F01, best practice REL05-BP04).
+
 ## Safety
 
 - The Scheduler role can call `DeleteStack` only on stacks that carry the tag. The IAM policy has a condition on `aws:ResourceTag/ttl`, so if the tag is removed, IAM refuses the delete even if a schedule still exists.
@@ -87,13 +117,16 @@ Nested stacks inherit their parent's tags. The state machine ignores them and sc
 ## Limits
 
 - Times are relative to the last successful deploy, not to the first creation.
-- If termination protection is on, the delete is refused and the stack stays. You will have received the warning, but there is no second notice.
+- If termination protection is on, the delete is refused and the stack stays. You get the warning beforehand and an alarm notice a few minutes after the expiry time. Nothing tries the delete again.
+- Notices go to the SNS topic. With no subscriber, nobody is told. Pass `NotifyEmail` or subscribe something else.
 - Only stack operations trigger a re-read of the tag. Changing the tag is itself a stack update, so this is normally invisible.
 - Deploy once in each Region where you want it.
 
 ## Cost
 
 Each stack operation uses about nine Step Functions state transitions and at most two Scheduler invocations. For a typical sandbox account this stays inside the free tier. Without the free tier, a thousand stack deploys cost about 25 cents.
+
+The dead-letter queue costs nothing while it is empty. Its alarm is one standard CloudWatch alarm, $0.10 a month outside the free tier.
 
 ## Remove
 
