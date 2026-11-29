@@ -88,7 +88,7 @@ There are two ways a delete can fail, and each one produces a notice.
 - **CloudFormation accepts the delete and a resource blocks it**, for example a bucket that is not empty. The stack goes to `DELETE_FAILED` and the state machine publishes a "Delete failed" notice.
 - **The delete call itself is refused**, for example because termination protection is on or an IAM change removed a permission. EventBridge Scheduler does not retry an error like that. The failed call is kept in an SQS dead-letter queue with the error, and a CloudWatch alarm on that queue notifies the topic. The same queue catches a warning that could not be published and a stack event that could not start the state machine.
 
-To see which stack it was and why:
+To see which stack it was and why (the helper needs Node.js to format the message):
 
 ```bash
 ./examples/dead-letters.sh
