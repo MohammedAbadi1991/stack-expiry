@@ -10,6 +10,8 @@ I am publishing it on purpose, including the findings that are still open. The c
 
 The reviewer's own list of what it did differently from the skill's procedure is at the end.
 
+The evidence ledger that the report refers to (one row per best practice, with the page it read, the quotes it took and the lines of code it judged) is in [well-architected-review-ledger/](well-architected-review-ledger/).
+
 ---
 
 # Well-Architected Review: stack-expiry
