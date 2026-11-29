@@ -1,3 +1,7 @@
 .aws-sam/
 node_modules/
 *.log
+
+# Left by examples/idle-queue-test/cold-send.sh after a run
+examples/idle-queue-test/cold-sent-at.txt
+examples/idle-queue-test/cold-send.lock/
