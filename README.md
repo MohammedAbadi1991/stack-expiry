@@ -63,7 +63,7 @@ flowchart LR
   SCH -->|before expiry: publish| SNS
   SCH -.->|a call that fails| DLQ[SQS dead-letter queue]
   EB -.->|an event that cannot start it| DLQ
-  DLQ --> ALARM[CloudWatch alarm]
+  DLQ --> ALARM[CloudWatch alarms]
   ALARM --> SNS
 ```
 
@@ -86,7 +86,7 @@ Nested stacks inherit their parent's tags. The state machine ignores them and sc
 There are two ways a delete can fail, and each one produces a notice.
 
 - **CloudFormation accepts the delete and a resource blocks it**, for example a bucket that is not empty. The stack goes to `DELETE_FAILED` and the state machine publishes a "Delete failed" notice.
-- **The delete call itself is refused**, for example because termination protection is on or an IAM change removed a permission. EventBridge Scheduler does not retry an error like that. The failed call is kept in an SQS dead-letter queue with the error, and a CloudWatch alarm on that queue notifies the topic. The same queue catches a warning that could not be published and a stack event that could not start the state machine.
+- **The delete call itself is refused**, for example because termination protection is on or an IAM change removed a permission. EventBridge Scheduler does not retry an error like that. The failed call is kept in an SQS dead-letter queue with the error, and two CloudWatch alarms on that queue notify the topic: one when the queue holds a message, and one each time a new message arrives. The same queue catches a warning that could not be published and a stack event that could not start the state machine.
 
 To see which stack it was and why (the helper needs Node.js to format the message):
 
@@ -101,11 +101,20 @@ To see which stack it was and why (the helper needs Node.js to format the messag
   error: ValidationError: Stack [arn:aws:cloudformation:us-east-1:111122223333:stack/expiry-refused-after/50cc20c0-ebe1-11f1-9e20-0afff2184917] cannot be deleted while TerminationProtection is enabled
 ```
 
-Fix the cause, delete or redeploy the stack, then run `./examples/dead-letters.sh purge`. The alarm returns to OK when the queue is empty.
+Fix the cause, delete or redeploy the stack, then run `./examples/dead-letters.sh purge`. The first alarm stays in ALARM while anything is waiting and returns to OK when the queue is empty.
 
-In two tests on November 29, 2026, the notice arrived 2 minutes 40 seconds and 3 minutes 52 seconds after the expiry time. The alarm evaluates once a minute, so the wait varies. Before this queue existed, the same failure left the stack running with no notice at all. `./examples/refused-delete-test.sh` repeats that test.
+**How long the notice takes.** In four tests on November 29, 2026, the first notice arrived between two and a half and four minutes after the expiry time (the alarm fired 2 min 34 s after the expiry at best and 4 min 1 s at worst). The alarms evaluate once a minute on one-minute metrics, so the wait varies. Before this queue existed, the same failure left the stack running with no notice at all. `./examples/refused-delete-test.sh` repeats that test.
 
-This came out of a review with the [Well-Architected Review skill](https://github.com/aws/agent-toolkit-for-aws/tree/main/skills/core-skills/aws-well-architected-review) of the Agent Toolkit for AWS (finding REL-F01, best practice REL05-BP04). The full report, including the twelve findings that are still open, is in [docs/well-architected-review-2026-11-29.md](docs/well-architected-review-2026-11-29.md).
+In all of those tests the queue was already in use, because the test script reads it every half minute. Amazon SQS stops sending metrics for a queue that nothing has touched for six hours, and [its documentation](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/monitoring-using-cloudwatch.html) says metrics can be delayed by up to 15 minutes when such a queue becomes active again. So the first notice after a long quiet period can take longer than four minutes.
+
+**More than one failure.** The first alarm stays in ALARM until the queue is emptied, and CloudWatch runs an alarm's actions only when its state changes. On its own it would announce the first failed call and stay silent about every later one. The second alarm counts arrivals, so a failure that happens while an earlier one is still waiting sends its own notice. In a test with two refused deletes six minutes apart, the second notice arrived 2 minutes 38 seconds after the second expiry. With only the first alarm, the same test produced no second notice in the eight and a half minutes it was watched. `./examples/two-refused-deletes-test.sh` repeats that test.
+
+Two things to expect from the pair of alarms:
+
+- The first failure after a quiet period sends two notices, one from each alarm. In the test they were 32 seconds apart.
+- Failed calls that arrive in the same minute or in consecutive minutes can share one notice. `./examples/dead-letters.sh` always lists every call that is waiting.
+
+This came out of two reviews with the [Well-Architected Review skill](https://github.com/aws/agent-toolkit-for-aws/tree/main/skills/core-skills/aws-well-architected-review) of the Agent Toolkit for AWS. The first one (finding REL-F01, best practice REL05-BP04) led to the queue and the first alarm. A second run on the fixed code rated REL05-BP04 as Implemented and pointed out that one waiting dead letter hides the next (its finding F02), which led to the second alarm. Both reports, including the findings that are still open, are in `docs/`: [the first](docs/well-architected-review-2026-11-29.md) and [the second](docs/well-architected-review-2026-11-29-second-run.md).
 
 ## Safety
 
@@ -126,7 +135,7 @@ This came out of a review with the [Well-Architected Review skill](https://githu
 
 Each stack operation uses about nine Step Functions state transitions and at most two Scheduler invocations. For a typical sandbox account this stays inside the free tier. Without the free tier, a thousand stack deploys cost about 25 cents.
 
-The dead-letter queue costs nothing while it is empty. Its alarm is one standard CloudWatch alarm, $0.10 a month outside the free tier.
+The dead-letter queue costs nothing while it is empty. Its two alarms are standard CloudWatch alarms, $0.10 a month each outside the free tier.
 
 ## Remove
 

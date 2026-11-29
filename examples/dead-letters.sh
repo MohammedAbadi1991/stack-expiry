@@ -26,13 +26,29 @@ count=$(aws sqs get-queue-attributes --queue-url "$url" --attribute-names Approx
 echo "$count message(s) in the dead-letter queue"
 [ "$count" = "0" ] && exit 0
 
+# One read does not always return every waiting message, so read up to five times,
+# until as many different messages have come back as the queue says it holds.
 # Reading does not delete: the messages become visible again after 5 seconds.
-aws sqs receive-message --queue-url "$url" --max-number-of-messages 10 --wait-time-seconds 2 \
-  --visibility-timeout 5 --message-attribute-names All --attribute-names SentTimestamp \
-  --output json | node -e '
+responses=""
+for _ in 1 2 3 4 5; do
+  responses+=$(aws sqs receive-message --queue-url "$url" --max-number-of-messages 10 --wait-time-seconds 2 \
+    --visibility-timeout 5 --message-attribute-names All --attribute-names SentTimestamp --output json)
+  responses+=$'\n---\n'
+  got=$(printf '%s' "$responses" | { grep -o '"MessageId": "[^"]*"' || true; } | sort -u | wc -l)
+  [ "$got" -ge "$count" ] && break
+done
+
+printf '%s' "$responses" | node -e '
     let raw = "";
     process.stdin.on("data", (c) => (raw += c)).on("end", () => {
-      for (const m of JSON.parse(raw || "{}").Messages || []) {
+      const seen = new Map();
+      for (const part of raw.split(/^---$/m)) {
+        if (part.trim()) for (const m of JSON.parse(part).Messages || []) seen.set(m.MessageId, m);
+      }
+      const messages = [...seen.values()].sort((a, b) => a.Attributes.SentTimestamp - b.Attributes.SentTimestamp);
+      const missing = Number(process.argv[1]) - messages.length;
+      if (missing > 0) console.log(`(${missing} of them did not come back on this read; run the command again)`);
+      for (const m of messages) {
         const attr = Object.fromEntries(Object.entries(m.MessageAttributes || {}).map(([k, v]) => [k, v.StringValue]));
         const when = new Date(Number(m.Attributes.SentTimestamp)).toISOString().replace(/\.\d+Z$/, "Z");
         let body = {};
@@ -50,4 +66,4 @@ aws sqs receive-message --queue-url "$url" --max-number-of-messages 10 --wait-ti
         const error = [attr["ERROR_CODE"], attr["ERROR_MESSAGE"]].filter(Boolean).join(": ");
         if (error) console.log(`  error: ${error}`);
       }
-    });'
+    });' "$count"

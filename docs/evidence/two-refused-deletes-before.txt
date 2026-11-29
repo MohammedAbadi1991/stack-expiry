@@ -1,0 +1,36 @@
+12:08:27 deploying expiry-twice-before-a with ttl=3m and expiry-twice-before-b with ttl=9m
+12:10:14 both stacks are deployed and termination protection is ON
+12:10:20 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=2 dead-letter-queue=0 depth-alarm=OK new-letter-alarm=(none in this version)
+12:10:31 NOTICE delivered 12:09:42: Stack expiry-twice-before-b has ttl=9m and will be deleted at 2026-11-29T12:18:41 UTC. Every successful deploy renews the timer. Remove the tag to cancel.
+12:10:33 NOTICE delivered 12:09:42: Stack expiry-twice-before-a has ttl=3m and will be deleted at 2026-11-29T12:12:41 UTC. Every successful deploy renews the timer. Remove the tag to cancel.
+12:11:08 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=2 dead-letter-queue=0 depth-alarm=OK new-letter-alarm=(none in this version)
+12:11:20 NOTICE delivered 12:11:04: Stack expiry-twice-before-a will be deleted at 2026-11-29T12:12:41 UTC, in 2 minutes. To keep it, change or remove its ttl tag, or turn on termination protection.
+12:11:56 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=2 dead-letter-queue=0 depth-alarm=OK new-letter-alarm=(none in this version)
+12:12:39 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=2 dead-letter-queue=0 depth-alarm=OK new-letter-alarm=(none in this version)
+12:13:23 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=2 dead-letter-queue=0 depth-alarm=OK new-letter-alarm=(none in this version)
+12:14:07 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=1 dead-letter-queue=1 depth-alarm=OK new-letter-alarm=(none in this version)
+12:14:49 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=1 dead-letter-queue=1 depth-alarm=OK new-letter-alarm=(none in this version)
+12:15:33 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=1 dead-letter-queue=1 depth-alarm=OK new-letter-alarm=(none in this version)
+12:16:17 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=1 dead-letter-queue=1 depth-alarm=OK new-letter-alarm=(none in this version)
+12:17:00 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=1 dead-letter-queue=1 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:17:11 NOTICE delivered 12:16:42: {"AlarmName":"stack-expiry-DeadLetterAlarm-AvU2gGl33DL8","AlarmDescription":"stack-expiry could not deliver a scheduled delete, a warning or a stack event. A stack may st
+12:17:45 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=1 dead-letter-queue=1 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:17:56 NOTICE delivered 12:17:31: Stack expiry-twice-before-b will be deleted at 2026-11-29T12:18:41 UTC, in 2 minutes. To keep it, change or remove its ttl tag, or turn on termination protection.
+12:18:32 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=1 dead-letter-queue=1 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:19:17 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:20:02 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:20:46 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:21:30 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:22:16 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:23:01 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:23:44 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:24:27 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:25:12 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:25:58 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:26:40 a=CREATE_COMPLETE b=CREATE_COMPLETE expire-schedules=0 dead-letter-queue=2 depth-alarm=ALARM new-letter-alarm=(none in this version)
+12:27:18 finished watching. expiry-twice-before-a is CREATE_COMPLETE, expiry-twice-before-b is CREATE_COMPLETE.
+Failed calls stored in the dead-letter queue since 2026-11-29T12:08:27Z:
+  2026-11-29T14:13:00+02:00	1.0
+  2026-11-29T14:18:00+02:00	1.0
+State changes of stack-expiry-DeadLetterAlarm-AvU2gGl33DL8 since 2026-11-29T12:08:27Z:
+  2026-11-29T14:16:42.275000+02:00	Alarm updated from OK to ALARM
