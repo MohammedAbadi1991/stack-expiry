@@ -105,7 +105,7 @@ Fix the cause, delete or redeploy the stack, then run `./examples/dead-letters.s
 
 In a test on November 29, 2026, the notice arrived 2 minutes 40 seconds after the expiry time. Before this queue existed, the same failure left the stack running with no notice at all. `./examples/refused-delete-test.sh` repeats that test.
 
-This came out of a review with the [Well-Architected Review skill](https://github.com/aws/agent-toolkit-for-aws/tree/main/skills/core-skills/aws-well-architected-review) of the Agent Toolkit for AWS (finding REL-F01, best practice REL05-BP04).
+This came out of a review with the [Well-Architected Review skill](https://github.com/aws/agent-toolkit-for-aws/tree/main/skills/core-skills/aws-well-architected-review) of the Agent Toolkit for AWS (finding REL-F01, best practice REL05-BP04). The full report, including the twelve findings that are still open, is in [docs/well-architected-review-2026-11-29.md](docs/well-architected-review-2026-11-29.md).
 
 ## Safety
 
