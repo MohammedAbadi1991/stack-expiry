@@ -1,0 +1,19 @@
+10:40:35 deploying expiry-refused-after with ttl=3m
+10:42:19 expiry-refused-after is deployed and termination protection is ON
+10:42:24 stack=CREATE_COMPLETE schedules=[warn-50cc20c0-ebe1-11f1-9e20-0afff2184917 expire-50cc20c0-ebe1-11f1-9e20-0afff2184917] dead-letter-queue=0 alarm=OK
+10:42:32 NOTICE: Stack expiry-refused-after has ttl=3m and will be deleted at 2026-11-29T10:44:49 UTC. Every successful deploy renews the timer. Remove the tag to cancel.
+10:43:09 stack=CREATE_COMPLETE schedules=[warn-50cc20c0-ebe1-11f1-9e20-0afff2184917 expire-50cc20c0-ebe1-11f1-9e20-0afff2184917] dead-letter-queue=0 alarm=OK
+10:43:16 NOTICE: Stack expiry-refused-after will be deleted at 2026-11-29T10:44:49 UTC, in 2 minutes. To keep it, change or remove its ttl tag, or turn on termination protection.
+10:43:52 stack=CREATE_COMPLETE schedules=[expire-50cc20c0-ebe1-11f1-9e20-0afff2184917] dead-letter-queue=0 alarm=OK
+10:44:36 stack=CREATE_COMPLETE schedules=[expire-50cc20c0-ebe1-11f1-9e20-0afff2184917] dead-letter-queue=0 alarm=OK
+10:45:17 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=0 alarm=OK
+10:45:59 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=1 alarm=OK
+10:46:40 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=1 alarm=OK
+10:47:21 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=1 alarm=ALARM
+10:47:29 NOTICE: {"AlarmName":"stack-expiry-DeadLetterAlarm-ayXaIGNIzLRu","AlarmDescription":"stack-expiry could not deliver a scheduled delete, a warning or a stack event, even after retrying. The failed call is in the SQS queue stack-expiry-DeadLetterQueue-YliRDSm1jqPZ. Run 
+10:48:05 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=1 alarm=ALARM
+10:48:46 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=1 alarm=ALARM
+10:49:28 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=0 alarm=ALARM
+10:50:09 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=0 alarm=ALARM
+10:50:50 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=0 alarm=ALARM
+10:51:31 stack=CREATE_COMPLETE schedules=[none] dead-letter-queue=0 alarm=OK

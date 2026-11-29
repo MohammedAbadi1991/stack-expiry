@@ -108,6 +108,33 @@ Resources:
       AlarmActions:
         - !Ref Topic
 
+  # The alarm above stays in ALARM until someone empties the queue, and CloudWatch
+  # notifies only when an alarm changes state. So while one failed call waits in the
+  # queue, a second one would add a message and tell no one. This alarm counts
+  # messages as they arrive. It goes to ALARM for a minute in which one arrives and
+  # back to OK afterwards, so each later failure sends a notice of its own.
+  NewDeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: !Sub >-
+        stack-expiry stored a new failed call (a scheduled delete, a warning or a stack
+        event) in the SQS queue ${DeadLetterQueue.QueueName}. Run
+        ./examples/dead-letters.sh to see every failed call that is waiting, with the
+        stack and the error.
+      Namespace: AWS/SQS
+      MetricName: NumberOfMessagesSent
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt DeadLetterQueue.QueueName
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref Topic
+
   ScheduleGroup:
     Type: AWS::Scheduler::ScheduleGroup
     Properties:
@@ -461,6 +488,9 @@ Outputs:
   DeadLetterAlarm:
     Description: Alarm that notifies the topic when the dead-letter queue holds a message.
     Value: !Ref DeadLetterAlarm
+  NewDeadLetterAlarm:
+    Description: Alarm that notifies the topic each time a new message arrives in the dead-letter queue.
+    Value: !Ref NewDeadLetterAlarm
   StateMachineArn:
     Value: !Ref StateMachine
   ScheduleGroup:
